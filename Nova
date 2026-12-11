@@ -1,0 +1,155 @@
+CREATE TABLE Grad (
+    GradID INT IDENTITY(1,1) PRIMARY KEY,
+    Naziv VARCHAR(100) NOT NULL,
+    PostanskiBroj VARCHAR(10) NOT NULL
+);
+
+CREATE TABLE Klijent (
+    KlijentID INT IDENTITY(1,1) PRIMARY KEY,
+    Ime VARCHAR(50) NOT NULL,
+    Prezime VARCHAR(50) NOT NULL,
+    JMBG CHAR(13) NOT NULL UNIQUE,
+    BrojVozacke VARCHAR(20) NOT NULL UNIQUE,
+    Telefon VARCHAR(20) NOT NULL,
+    Email VARCHAR(100) NULL,
+    Adresa VARCHAR(150) NULL,
+    DatumRodjenja DATE NOT NULL,
+    GradID INT NOT NULL,
+    CONSTRAINT FK_Klijent_Grad FOREIGN KEY (GradID) REFERENCES Grad(GradID)
+);
+
+CREATE TABLE Zaposlenik (
+    ZaposlenikID INT IDENTITY(1,1) PRIMARY KEY,
+    Ime VARCHAR(50) NOT NULL,
+    Prezime VARCHAR(50) NOT NULL,
+    Pozicija VARCHAR(50) NOT NULL,
+    Telefon VARCHAR(20) NULL,
+    Email VARCHAR(100) NULL
+);
+
+CREATE TABLE Poslovnica (
+    PoslovnicaID INT IDENTITY(1,1) PRIMARY KEY,
+    Naziv VARCHAR(100) NOT NULL,
+    Adresa VARCHAR(150) NOT NULL,
+    Telefon VARCHAR(20) NULL,
+    GradID INT NOT NULL,
+    CONSTRAINT FK_Poslovnica_Grad FOREIGN KEY (GradID) REFERENCES Grad(GradID)
+);
+
+CREATE TABLE Proizvodjac (
+    ProizvodjacID INT IDENTITY(1,1) PRIMARY KEY,
+    Naziv VARCHAR(50) NOT NULL UNIQUE
+);
+
+CREATE TABLE Model (
+    ModelID INT IDENTITY(1,1) PRIMARY KEY,
+    Naziv VARCHAR(50) NOT NULL,
+    ProizvodjacID INT NOT NULL,
+    CONSTRAINT FK_Model_Proizvodjac FOREIGN KEY (ProizvodjacID) REFERENCES Proizvodjac(ProizvodjacID)
+);
+
+CREATE TABLE KategorijaVozila (
+    KategorijaID INT IDENTITY(1,1) PRIMARY KEY,
+    Naziv VARCHAR(50) NOT NULL UNIQUE,
+    CijenaPoDanu DECIMAL(10,2) NOT NULL,
+    Depozit DECIMAL(10,2) NOT NULL
+);
+
+CREATE TABLE Vozilo (
+    VoziloID INT IDENTITY(1,1) PRIMARY KEY,
+    RegistarskaOznaka VARCHAR(15) NOT NULL UNIQUE,
+    BrojSasije VARCHAR(17) NOT NULL UNIQUE,
+    GodinaProizvodnje INT NOT NULL,
+    Boja VARCHAR(30) NULL,
+    Gorivo VARCHAR(20) NOT NULL,
+    Mjenjac VARCHAR(20) NOT NULL,
+    BrojSjedista INT NOT NULL,
+    Kilometraza INT NOT NULL DEFAULT 0,
+    Status VARCHAR(20) NOT NULL DEFAULT 'Dostupno',
+    ModelID INT NOT NULL,
+    KategorijaID INT NOT NULL,
+    PoslovnicaID INT NOT NULL,
+    CONSTRAINT FK_Vozilo_Model FOREIGN KEY (ModelID) REFERENCES Model(ModelID),
+    CONSTRAINT FK_Vozilo_Kategorija FOREIGN KEY (KategorijaID) REFERENCES KategorijaVozila(KategorijaID),
+    CONSTRAINT FK_Vozilo_Poslovnica FOREIGN KEY (PoslovnicaID) REFERENCES Poslovnica(PoslovnicaID)
+);
+
+CREATE TABLE DodatnaOprema (
+    OpremaID INT IDENTITY(1,1) PRIMARY KEY,
+    Naziv VARCHAR(50) NOT NULL,
+    CijenaPoDanu DECIMAL(10,2) NOT NULL
+);
+
+CREATE TABLE Rezervacija (
+    RezervacijaID INT IDENTITY(1,1) PRIMARY KEY,
+    DatumRezervacije DATETIME NOT NULL DEFAULT GETDATE(),
+    DatumOd DATE NOT NULL,
+    DatumDo DATE NOT NULL,
+    Status VARCHAR(20) NOT NULL DEFAULT 'Aktivna',
+    KlijentID INT NOT NULL,
+    VoziloID INT NOT NULL,
+    ZaposlenikID INT NOT NULL,
+    CONSTRAINT FK_Rezervacija_Klijent FOREIGN KEY (KlijentID) REFERENCES Klijent(KlijentID),
+    CONSTRAINT FK_Rezervacija_Vozilo FOREIGN KEY (VoziloID) REFERENCES Vozilo(VoziloID),
+    CONSTRAINT FK_Rezervacija_Zaposlenik FOREIGN KEY (ZaposlenikID) REFERENCES Zaposlenik(ZaposlenikID)
+);
+
+CREATE TABLE Iznajmljivanje (
+    IznajmljivanjeID INT IDENTITY(1,1) PRIMARY KEY,
+    DatumPreuzimanja DATETIME NOT NULL,
+    DatumPlaniranogVracanja DATE NOT NULL,
+    DatumStvarnogVracanja DATETIME NULL,
+    KilometrazaPreuzimanje INT NOT NULL,
+    KilometrazaVracanje INT NULL,
+    Napomena VARCHAR(255) NULL,
+    RezervacijaID INT NULL,
+    KlijentID INT NOT NULL,
+    VoziloID INT NOT NULL,
+    ZaposlenikID INT NOT NULL,
+    PoslovnicaPreuzimanjaID INT NOT NULL,
+    PoslovnicaVracanjaID INT NULL,
+    CONSTRAINT FK_Iznajmljivanje_Rezervacija FOREIGN KEY (RezervacijaID) REFERENCES Rezervacija(RezervacijaID),
+    CONSTRAINT FK_Iznajmljivanje_Klijent FOREIGN KEY (KlijentID) REFERENCES Klijent(KlijentID),
+    CONSTRAINT FK_Iznajmljivanje_Vozilo FOREIGN KEY (VoziloID) REFERENCES Vozilo(VoziloID),
+    CONSTRAINT FK_Iznajmljivanje_Zaposlenik FOREIGN KEY (ZaposlenikID) REFERENCES Zaposlenik(ZaposlenikID),
+    CONSTRAINT FK_Iznajmljivanje_PoslPreuz FOREIGN KEY (PoslovnicaPreuzimanjaID) REFERENCES Poslovnica(PoslovnicaID),
+    CONSTRAINT FK_Iznajmljivanje_PoslVrac FOREIGN KEY (PoslovnicaVracanjaID) REFERENCES Poslovnica(PoslovnicaID)
+);
+
+CREATE TABLE IznajmljivanjeOprema (
+    IznajmljivanjeID INT NOT NULL,
+    OpremaID INT NOT NULL,
+    Kolicina INT NOT NULL DEFAULT 1,
+    PRIMARY KEY (IznajmljivanjeID, OpremaID),
+    CONSTRAINT FK_IznOpr_Iznajmljivanje FOREIGN KEY (IznajmljivanjeID) REFERENCES Iznajmljivanje(IznajmljivanjeID),
+    CONSTRAINT FK_IznOpr_Oprema FOREIGN KEY (OpremaID) REFERENCES DodatnaOprema(OpremaID)
+);
+
+CREATE TABLE Placanje (
+    PlacanjeID INT IDENTITY(1,1) PRIMARY KEY,
+    Iznos DECIMAL(10,2) NOT NULL,
+    DatumPlacanja DATETIME NOT NULL DEFAULT GETDATE(),
+    NacinPlacanja VARCHAR(30) NOT NULL,
+    Vrsta VARCHAR(20) NOT NULL,
+    IznajmljivanjeID INT NOT NULL,
+    CONSTRAINT FK_Placanje_Iznajmljivanje FOREIGN KEY (IznajmljivanjeID) REFERENCES Iznajmljivanje(IznajmljivanjeID)
+);
+
+CREATE TABLE Servis (
+    ServisID INT IDENTITY(1,1) PRIMARY KEY,
+    Datum DATE NOT NULL,
+    Opis VARCHAR(255) NOT NULL,
+    Cijena DECIMAL(10,2) NOT NULL,
+    KilometrazaServis INT NOT NULL,
+    VoziloID INT NOT NULL,
+    CONSTRAINT FK_Servis_Vozilo FOREIGN KEY (VoziloID) REFERENCES Vozilo(VoziloID)
+);
+
+CREATE TABLE Steta (
+    StetaID INT IDENTITY(1,1) PRIMARY KEY,
+    Datum DATE NOT NULL,
+    Opis VARCHAR(255) NOT NULL,
+    Iznos DECIMAL(10,2) NOT NULL,
+    IznajmljivanjeID INT NOT NULL,
+    CONSTRAINT FK_Steta_Iznajmljivanje FOREIGN KEY (IznajmljivanjeID) REFERENCES Iznajmljivanje(IznajmljivanjeID)
+);
